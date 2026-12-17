@@ -1,7 +1,8 @@
 // Package books works out the portfolio, its history and the French 2086
 // form from every activity Cairn holds, whatever their origin, with
-// Fundarr's engine (pkg/model, pkg/portfolio) and its prices (pkg/price,
-// kept in Cairn's database).
+// Fundarr's engine (pkg/model, pkg/portfolio), Cairn's own 2086
+// (internal/taxfr) and Fundarr's prices (pkg/price, kept in Cairn's
+// database).
 //
 // Answers are kept until an activity changes, or a while (prices move).
 package books
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Alexis-Marcel/cairn/internal/store"
+	"github.com/Alexis-Marcel/cairn/internal/taxfr"
 	"github.com/Alexis-Marcel/fundarr/pkg/model"
 	"github.com/Alexis-Marcel/fundarr/pkg/portfolio"
 	"github.com/Alexis-Marcel/fundarr/pkg/price"
@@ -488,7 +490,7 @@ func (e *Engine) TaxFR(ctx context.Context, yearRaw, rewards string) ([]byte, er
 	}
 	income := rewards == "income"
 	return e.cached(ctx, fmt.Sprintf("tax?%d&%t", year, income), func(l *Ledger, p *pricer) (any, error) {
-		t := portfolio.TaxFR(l.Acts, l.Pairs, p.memoize, year, income)
+		t := taxfr.TaxFR(l.Acts, l.Pairs, taxfr.Price(p.memoize), year, income)
 		type line struct {
 			Time         time.Time   `json:"time"`
 			Source       Ref         `json:"source"`
@@ -523,7 +525,7 @@ func (e *Engine) TaxFR(ctx context.Context, yearRaw, rewards string) ([]byte, er
 	})
 }
 
-// notes: what pkg/portfolio's TaxFR says, in French.
+// notes: what taxfr.TaxFR says, in French.
 var notes = map[string]string{
 	"Disposals totalling 305 € or less in the year are exempt.":                                                                                               "Les cessions d'une année qui totalisent 305 € ou moins sont exonérées.",
 	"Values use each day's closing price, not the exact time of each operation.":                                                                              "Les valeurs prennent le cours de clôture du jour, pas l'heure exacte de chaque opération.",
@@ -536,7 +538,7 @@ var notes = map[string]string{
 	"Rewards, airdrops and coins deposited from outside your sources count for 0 in the acquisition price; pass rewards=income if they were taxed as income.": "Récompenses, airdrops et cryptos reçues de l'extérieur comptent pour 0 dans le prix d'acquisition, sauf si elles ont été imposées comme revenu.",
 }
 
-// French translates a note of pkg/portfolio; one it does not know stays.
+// French translates a note of taxfr; one it does not know stays.
 func French(n string) string {
 	if f, ok := notes[n]; ok {
 		return f
